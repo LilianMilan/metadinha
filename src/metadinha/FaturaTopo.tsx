@@ -1,15 +1,8 @@
 import { useRef, useState, type RefObject } from 'react';
 import { CATEGORIAS } from '@/domain/fatura';
-import {
-  brl,
-  contasTot,
-  NOME_LEITOR,
-  ymLabel,
-  type Conta,
-  type Tx,
-  type TxAnalisada,
-} from './dados';
+import { brl, contasTot, ymLabel, type Conta, type Tx, type TxAnalisada } from './dados';
 import type { Status } from './Metadinha';
+import { useQuem } from './quem';
 
 export interface FonteFatura {
   tx: Tx[];
@@ -38,6 +31,7 @@ export function FaturaTopo(p: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [arrastando, setArrastando] = useState(false);
   const [textoCopiar, setTextoCopiar] = useState('Copiar totais');
+  const { podeEditar } = useQuem();
 
   return (
     <section className="band">
@@ -45,9 +39,9 @@ export function FaturaTopo(p: Props) {
         <div className="marca">Metadinha</div>
         <h1>Fatura por categoria</h1>
         <p className="sub">
-          Solte o PDF da fatura do cartão Itaú (Magalu) e veja quanto foi para mercado, delivery,
-          transporte e o resto. O arquivo é lido aqui no seu navegador e não é enviado para lugar
-          nenhum.
+          {podeEditar
+            ? 'Solte o PDF da fatura do cartão Itaú (Magalu) e veja quanto foi para mercado, delivery, transporte e o resto. O PDF é lido aqui no seu navegador; só os lançamentos vão para a sua conta.'
+            : 'Quanto foi para mercado, delivery, transporte e o resto, e a parte de cada um.'}
         </p>
         <div className="mbar">
           <button className="x" type="button" aria-label="Mês anterior" onClick={p.aoAnterior}>
@@ -60,54 +54,66 @@ export function FaturaTopo(p: Props) {
             ›
           </button>
         </div>
-        <label
-          className={`drop${arrastando ? ' over' : ''}`}
-          onDragEnter={(e) => {
-            e.preventDefault();
-            setArrastando(true);
-          }}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setArrastando(true);
-          }}
-          onDragLeave={(e) => {
-            e.preventDefault();
-            setArrastando(false);
-          }}
-          onDrop={(e) => {
-            e.preventDefault();
-            setArrastando(false);
-            p.aoArquivo(e.dataTransfer.files[0]);
-          }}
-        >
-          <input
-            ref={inputRef}
-            type="file"
-            accept="application/pdf,.pdf"
-            className="hide"
-            onChange={(e) => {
-              p.aoArquivo(e.target.files?.[0]);
-              e.target.value = '';
-            }}
-          />
-          <span
-            className="btn"
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
+        {!podeEditar && !p.fonte && (
+          <p className="status">Nenhuma fatura em {ymLabel(p.ymAtual)} ainda.</p>
+        )}
+        {podeEditar && (
+          <>
+            <label
+              className={`drop${arrastando ? ' over' : ''}`}
+              onDragEnter={(e) => {
                 e.preventDefault();
-                inputRef.current?.click();
-              }
-            }}
-          >
-            Escolher PDF da fatura
-          </span>
-          <span className={`status${p.status.err ? ' err' : ''}`}>{p.status.msg}</span>
-        </label>
-        <button className="btn ghost" type="button" style={{ marginTop: 12 }} onClick={p.aoDemo}>
-          Ver com dados de exemplo
-        </button>
+                setArrastando(true);
+              }}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setArrastando(true);
+              }}
+              onDragLeave={(e) => {
+                e.preventDefault();
+                setArrastando(false);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                setArrastando(false);
+                p.aoArquivo(e.dataTransfer.files[0]);
+              }}
+            >
+              <input
+                ref={inputRef}
+                type="file"
+                accept="application/pdf,.pdf"
+                className="hide"
+                onChange={(e) => {
+                  p.aoArquivo(e.target.files?.[0]);
+                  e.target.value = '';
+                }}
+              />
+              <span
+                className="btn"
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    inputRef.current?.click();
+                  }
+                }}
+              >
+                Escolher PDF da fatura
+              </span>
+              <span className={`status${p.status.err ? ' err' : ''}`}>{p.status.msg}</span>
+            </label>
+            <button
+              className="btn ghost"
+              type="button"
+              style={{ marginTop: 12 }}
+              onClick={p.aoDemo}
+            >
+              Ver com dados de exemplo
+            </button>
+          </>
+        )}
 
         {p.fonte && (
           <Hero
@@ -147,6 +153,7 @@ function Hero({
   setTextoCopiar: (s: string) => void;
   aoTirarFatura: () => void;
 }) {
+  const { nomeLeitor, nomeDona, podeEditar } = useQuem();
   const sums = Object.fromEntries(CATEGORIAS.map((c) => [c.id, 0])) as Record<string, number>;
   for (const t of tx) sums[t.cat] = (sums[t.cat] ?? 0) + t.value;
   const soma = tx.reduce((a, t) => a + t.value, 0);
@@ -183,7 +190,7 @@ function Hero({
     const txt2 =
       (contas.length
         ? `\n${contas.map((c) => `${c.nome}\t${fmt(Number(c.valor) || 0)}`).join('\n')}`
-        : '') + `\nParte do ${NOME_LEITOR} (cartão + contas)\t${fmt(half + ct.half)}`;
+        : '') + `\nParte do ${nomeLeitor} (cartão + contas)\t${fmt(half + ct.half)}`;
     try {
       await navigator.clipboard.writeText(txt + txt2);
       setTextoCopiar('Copiado!');
@@ -204,7 +211,7 @@ function Hero({
         <div className={check.cls}>{check.txt}</div>
         <div className="split">
           <div>
-            <div className="lbl">Parte do {NOME_LEITOR}</div>
+            <div className="lbl">Parte do {nomeLeitor}</div>
             <div className="mid" id="felipe">
               {brl(half + ct.half)}
             </div>
@@ -213,7 +220,7 @@ function Hero({
             </div>
           </div>
           <div>
-            <div className="lbl">Sua parte</div>
+            <div className="lbl">{podeEditar ? 'Sua parte' : `Parte de ${nomeDona}`}</div>
             <div className="mid">{brl(soma + ct.tot - half - ct.half)}</div>
             <div className="det">cartão + contas fixas</div>
           </div>
@@ -223,9 +230,11 @@ function Hero({
           <button className="btn ghost" type="button" onClick={() => void copiar()}>
             {textoCopiar}
           </button>
-          <button className="btn ghost" type="button" onClick={aoTirarFatura}>
-            Tirar fatura deste mês
-          </button>
+          {podeEditar && (
+            <button className="btn ghost" type="button" onClick={aoTirarFatura}>
+              Tirar fatura deste mês
+            </button>
+          )}
         </div>
       </div>
       <div className="bars">

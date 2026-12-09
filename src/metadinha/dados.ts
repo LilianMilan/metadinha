@@ -1,10 +1,8 @@
 /**
  * Modelo de dados e regras da página original, em TypeScript.
- * Os dados ficam no Supabase (veja nuvem.ts). A leitura do localStorage fica
- * aqui só para enviar à conta o que estava salvo neste aparelho.
+ * Os dados ficam no Supabase: veja nuvem.ts e useEstado.ts.
  */
 import {
-  CATEGORIAS,
   chaveDoLancamento,
   classificarFatura,
   normalizar,
@@ -13,8 +11,6 @@ import {
   type Divisao,
   type ParteDoLeitor,
 } from '@/domain/fatura';
-
-export const NOME_LEITOR = import.meta.env.VITE_NOME_LEITOR?.trim() || 'Parceiro';
 
 // ---------- Tipos (iguais aos da página) ----------
 
@@ -66,127 +62,12 @@ export interface Estado {
   deve: Deve[];
 }
 
-// ---------- localStorage ----------
-
-const LS = {
-  learned: 'fatura-cat-regras-v1',
-  split: 'fatura-divide-v1',
-  deve: 'fatura-deve-v1',
-  meses: 'fatura-meses-v1',
-  contasAntigas: 'fatura-contas-v1',
-} as const;
-
-function lerJson(chave: string, padrao: unknown): unknown {
-  try {
-    return JSON.parse(localStorage.getItem(chave) ?? '') ?? padrao;
-  } catch {
-    return padrao;
-  }
-}
-
-function gravar(chave: string, valor: unknown) {
-  try {
-    localStorage.setItem(chave, JSON.stringify(valor));
-  } catch {
-    /* sem espaço ou modo privado: segue só em memória */
-  }
-}
-
-const ehObjeto = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null;
+// ---------- Validação ----------
 
 export const diaOk = (v: unknown): number | null => {
   const n = Number.parseInt(String(v), 10);
   return n >= 1 && n <= 31 ? n : null;
 };
-
-const limparContas = (a: unknown): Conta[] =>
-  Array.isArray(a)
-    ? a.filter(ehObjeto).map((c) => ({
-        id: String(c.id ?? ''),
-        nome: String(c.nome ?? '').slice(0, 60),
-        valor: Number(c.valor) || 0,
-        dividir: Boolean(c.dividir),
-        dia: diaOk(c.dia),
-      }))
-    : [];
-
-function limparFatura(f: unknown): FaturaSalva | null {
-  if (!ehObjeto(f) || !Array.isArray(f.tx)) return null;
-  return {
-    tx: f.tx.filter(ehObjeto).map((t) => ({
-      date: String(t.date ?? ''),
-      desc: String(t.desc ?? ''),
-      value: Number(t.value) || 0,
-      parcela: String(t.parcela ?? ''),
-      hint: String(t.hint ?? ''),
-    })),
-    total: f.total === null || f.total === undefined ? null : Number(f.total),
-    venc: String(f.venc ?? ''),
-    arquivo: String(f.arquivo ?? ''),
-  };
-}
-
-const limparDeve = (a: unknown): Deve[] =>
-  Array.isArray(a)
-    ? a.filter(ehObjeto).map((x) => ({
-        id: String(x.id ?? ''),
-        desc: String(x.desc ?? '').slice(0, 80),
-        valor: Number(x.valor) || 0,
-        data: String(x.data ?? ''),
-        pago: Boolean(x.pago),
-        pagoEm: String(x.pagoEm ?? ''),
-      }))
-    : [];
-
-export function carregarEstado(): Estado {
-  const learnedBruto = lerJson(LS.learned, {});
-  const learned: Record<string, CategoriaId> = {};
-  if (ehObjeto(learnedBruto)) {
-    for (const [k, v] of Object.entries(learnedBruto)) {
-      if (CATEGORIAS.some((c) => c.id === v)) learned[k] = v as CategoriaId;
-    }
-  }
-
-  const splitBruto = lerJson(LS.split, {});
-  const splitL: Record<string, SplitValor> = {};
-  if (ehObjeto(splitBruto)) {
-    for (const [k, v] of Object.entries(splitBruto)) {
-      if (typeof v === 'boolean' || v === 'felipe') splitL[k] = v;
-    }
-  }
-
-  const meses: Record<string, Mes> = {};
-  const mesesBruto = lerJson(LS.meses, {});
-  if (ehObjeto(mesesBruto)) {
-    for (const [k, v] of Object.entries(mesesBruto)) {
-      if (/^\d{4}-\d{2}$/.test(k) && ehObjeto(v)) {
-        meses[k] = {
-          saved: Boolean(v.saved),
-          contas: limparContas(v.contas),
-          fatura: limparFatura(v.fatura),
-        };
-      }
-    }
-  }
-  // formato mais antigo: uma lista única de contas
-  const antigas = localStorage.getItem(LS.contasAntigas);
-  if (antigas !== null && !meses[ymHoje()]) {
-    meses[ymHoje()] = {
-      saved: true,
-      contas: limparContas(lerJson(LS.contasAntigas, [])),
-      fatura: null,
-    };
-  }
-
-  return { meses, learned, splitL, deve: limparDeve(lerJson(LS.deve, [])) };
-}
-
-export function salvarEstado(e: Estado) {
-  gravar(LS.learned, e.learned);
-  gravar(LS.split, e.splitL);
-  gravar(LS.deve, e.deve);
-  gravar(LS.meses, e.meses);
-}
 
 // ---------- Meses ----------
 

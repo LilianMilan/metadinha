@@ -2,13 +2,13 @@ import {
   brl,
   diaDe,
   hoje,
-  NOME_LEITOR,
   novoId,
   ymLabel,
   type Conta,
   type Deve,
   type TxAnalisada,
 } from './dados';
+import { useQuem } from './quem';
 
 interface Item {
   nome: string;
@@ -35,6 +35,7 @@ const in15 = (d: number | null) => d !== null && d >= 15 && d < 30;
 const ordem30 = (d: number | null) => (d === null ? 99 : d >= 30 ? d - 30 : d + 2);
 
 export function Plano({ contas, tx, venc, ym, aoMudarDeve }: Props) {
+  const { nomeLeitor, podeEditar } = useQuem();
   const items: Item[] = [];
   for (const c of contas) {
     const v = Number(c.valor) || 0;
@@ -50,8 +51,8 @@ export function Plano({ contas, tx, venc, ym, aoMudarDeve }: Props) {
   if (!items.length) {
     conteudo = (
       <div className="empty">
-        Coloque os valores das contas (e a fatura do mês) pra ver quanto o {NOME_LEITOR} paga em
-        cada data.
+        Coloque os valores das contas (e a fatura do mês) pra ver quanto o {nomeLeitor} paga em cada
+        data.
       </div>
     );
   } else {
@@ -116,14 +117,16 @@ export function Plano({ contas, tx, venc, ym, aoMudarDeve }: Props) {
         {dif > 0.5 && (
           <>
             <p className="note">
-              Pra equilibrar: se você cobrir {brl(dif)} no dia 15 e o {NOME_LEITOR} te devolver no
+              Pra equilibrar: se você cobrir {brl(dif)} no dia 15 e o {nomeLeitor} te devolver no
               dia 30, ele paga {brl(T / 2)} em cada data.
             </p>
-            <p className="note">
-              <button className="chip" type="button" onClick={anotar}>
-                Anotar {brl(dif)} em “{NOME_LEITOR} me deve”
-              </button>
-            </p>
+            {podeEditar && (
+              <p className="note">
+                <button className="chip" type="button" onClick={anotar}>
+                  Anotar {brl(dif)} em “{nomeLeitor} me deve”
+                </button>
+              </p>
+            )}
           </>
         )}
         {items.some((i) => i.dia === null) && (
@@ -139,11 +142,11 @@ export function Plano({ contas, tx, venc, ym, aoMudarDeve }: Props) {
   return (
     <section className="band plano">
       <div className="wrap">
-        <h2>Quando o {NOME_LEITOR} paga</h2>
+        <h2>Quando o {nomeLeitor} paga</h2>
         <p className="sub">
-          O {NOME_LEITOR} paga a parte dele em duas vezes, nos dias 15 e 30. O dia 15 cobre as
-          contas do mês que vencem entre os dias 15 e 29. O dia 30 cobre o que vence depois, como o
-          Nubank, que vence no dia 5 do mês seguinte.
+          O {nomeLeitor} paga a parte dele em duas vezes, nos dias 15 e 30. O dia 15 cobre as contas
+          do mês que vencem entre os dias 15 e 29. O dia 30 cobre o que vence depois, como o Nubank,
+          que vence no dia 5 do mês seguinte.
         </p>
         <div className="pgrid">{conteudo}</div>
       </div>

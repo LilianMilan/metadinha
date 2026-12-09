@@ -1,5 +1,6 @@
 import { CATEGORIAS } from '@/domain/fatura';
-import { NOME_LEITOR, type Estado } from './dados';
+import { type Estado } from './dados';
+import { useQuem } from './quem';
 
 interface Props {
   learned: Estado['learned'];
@@ -8,6 +9,7 @@ interface Props {
 }
 
 export function Regras({ learned, temSplit, aoEsquecer }: Props) {
+  const { nomeLeitor, podeEditar } = useQuem();
   const ks = Object.keys(learned);
 
   return (
@@ -33,9 +35,9 @@ export function Regras({ learned, temSplit, aoEsquecer }: Props) {
             <b>Anúncios:</b> cobranças do Facebook/Instagram (FACEBK).
           </li>
           <li>
-            <b>Dividido com o {NOME_LEITOR} (meio a meio):</b> mercado, delivery e restaurantes,
+            <b>Dividido com o {nomeLeitor} (meio a meio):</b> mercado, delivery e restaurantes,
             Netflix e HBO, e as contas fixas marcadas. Qualquer outra compra pode ser marcada como
-            “dividir”, ou como “só {NOME_LEITOR}” para entrar inteira na parte dele.
+            “dividir”, ou como “só {nomeLeitor}” para entrar inteira na parte dele.
           </li>
           <li>
             <b>Compras parceladas:</b> toda compra parcelada, de qualquer loja (só a parcela deste
@@ -64,9 +66,11 @@ export function Regras({ learned, temSplit, aoEsquecer }: Props) {
                 </span>
               ))}
             </p>
-            <button className="btn ghost" type="button" onClick={aoEsquecer}>
-              Esquecer essas escolhas
-            </button>
+            {podeEditar && (
+              <button className="btn ghost" type="button" onClick={aoEsquecer}>
+                Esquecer essas escolhas
+              </button>
+            )}
           </div>
         )}
       </div>

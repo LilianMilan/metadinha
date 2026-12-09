@@ -39,15 +39,3 @@ export function useAuth(): AuthContextValue {
   if (!ctx) throw new Error('useAuth precisa estar dentro de <AuthProvider>');
   return ctx;
 }
-
-/** Atalho para telas que só existem com a casa carregada. */
-export function useMembro(): Membro {
-  const { state } = useAuth();
-  if (state.status !== 'pronto') throw new Error('useMembro usado fora de uma rota com casa');
-  return state.membro;
-}
-
-/** true quando quem está vendo pode editar (a dona). */
-export function usePodeEditar(): boolean {
-  return useMembro().papel === 'dona';
-}

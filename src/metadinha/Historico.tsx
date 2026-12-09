@@ -1,4 +1,5 @@
-import { brl, capitalizar, NOME_LEITOR, resumoDoMes, ymLabel, type Estado } from './dados';
+import { brl, capitalizar, resumoDoMes, ymLabel, type Estado } from './dados';
+import { useQuem } from './quem';
 
 interface Props {
   estado: Estado;
@@ -7,6 +8,7 @@ interface Props {
 }
 
 export function Historico({ estado, ymAtual, aoAbrir }: Props) {
+  const { nomeLeitor } = useQuem();
   const meses = Object.keys(estado.meses)
     .filter((k) => estado.meses[k]?.saved)
     .toSorted()
@@ -43,7 +45,7 @@ export function Historico({ estado, ymAtual, aoAbrir }: Props) {
                       <b>{brl(m.card + m.ct.tot)}</b>
                     </div>
                     <div>
-                      <span className="lbl">Parte do {NOME_LEITOR}</span>
+                      <span className="lbl">Parte do {nomeLeitor}</span>
                       <b style={{ color: 'var(--pink)' }}>{brl(m.fh + m.ct.half)}</b>
                     </div>
                   </div>

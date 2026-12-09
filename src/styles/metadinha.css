@@ -22,6 +22,10 @@
 .btn:disabled {
   opacity: 0.6;
 }
+/* acréscimo: conta fixa só para ver (quem não edita) */
+.crow.ler {
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+}
 /* acréscimo: rodapé da conta e aviso de erro ao salvar */
 .conta {
   border-top: 1px solid var(--line);

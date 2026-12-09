@@ -1,0 +1,78 @@
+:root {
+  --bg: #0f1420;
+  --surface: #182030;
+  --border: #2a3446;
+  --text: #e8ecf3;
+  --muted: #8a97ab;
+  --accent: #ff5c8a;
+
+  /* Cores das categorias (mesmas da página atual) */
+  --cat-mercado: #8fd3ff;
+  --cat-delivery: #ff5c8a;
+  --cat-transporte: #ffc46b;
+  --cat-assinaturas: #b9a4ff;
+  --cat-anuncios: #5fe0d0;
+  --cat-parceladas: #ffe08a;
+  --cat-compras: #ff9a6b;
+  --cat-beleza: #c6f27a;
+  --cat-juros: #e8e8e8;
+  --cat-outros: #6f8aa8;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --radius: 12px;
+
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--text);
+  background: var(--bg);
+  color-scheme: dark;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100svh;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+.app {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-3);
+  display: grid;
+  gap: var(--space-2);
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 0.875rem;
+}

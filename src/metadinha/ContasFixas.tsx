@@ -199,7 +199,7 @@ export function ContasFixas({ contas, aoMudar }: Props) {
             </>
           )}
         </div>
-        <div className="note">Salvo neste aparelho.</div>
+        <div className="note">Salvo na sua conta.</div>
       </div>
     </section>
   );

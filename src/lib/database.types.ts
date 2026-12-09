@@ -355,6 +355,21 @@ export type Database = {
         Args: { p_meu_nome: string; p_nome_casa: string }
         Returns: string
       }
+      remover_fatura: {
+        Args: { p_casa_id: string; p_ym: string }
+        Returns: undefined
+      }
+      salvar_fatura: {
+        Args: {
+          p_arquivo: string
+          p_casa_id: string
+          p_lancamentos: Json
+          p_total: number
+          p_vencimento: string
+          p_ym: string
+        }
+        Returns: string
+      }
     }
     Enums: {
       divisao: "dividir" | "so_leitor" | "nenhum"

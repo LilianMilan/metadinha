@@ -1,4 +1,47 @@
-/* CSS da página original, sem alterações. */
+/* CSS da página original. Acréscimos do Metadinha marcados com "acréscimo". */
+/* acréscimo: nome do app no topo */
+.marca {
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sky);
+  margin: 0 0 14px;
+}
+/* acréscimo: telas estreitas (login, criar casa, carregando) */
+.tela {
+  max-width: 460px;
+}
+.form-tela {
+  display: grid;
+  gap: 12px;
+}
+.form-tela .sub {
+  margin: 0 0 4px;
+}
+.btn:disabled {
+  opacity: 0.6;
+}
+/* acréscimo: rodapé da conta e aviso de erro ao salvar */
+.conta {
+  border-top: 1px solid var(--line);
+}
+.aviso {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  width: min(560px, calc(100% - 32px));
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--bg2);
+  border: 1px solid var(--pink);
+  z-index: 10;
+}
 :root {
   color-scheme: dark;
   --bg: #0a2540;

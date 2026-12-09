@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { getSupabase } from '@/lib/supabase';
+import { Tela } from '@/metadinha/Tela';
 
 type Etapa = { tipo: 'email' } | { tipo: 'codigo'; email: string };
 
@@ -55,56 +56,51 @@ export function LoginPage() {
   }
 
   return (
-    <main className="pagina pagina--centro">
-      <header className="marca">
-        <h1>Metadinha</h1>
-        <p className="muted">Contas da casa, meio a meio.</p>
-      </header>
-
+    <Tela titulo="Entrar">
       {etapa.tipo === 'email' ? (
-        <form className="card pilha" onSubmit={enviarEmail}>
-          <label className="campo">
-            <span>Seu e-mail</span>
-            <input
-              type="email"
-              autoComplete="email"
-              inputMode="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="voce@exemplo.com"
-            />
-          </label>
-          <button className="botao" type="submit" disabled={enviando}>
-            {enviando ? 'Enviando…' : 'Receber código por e-mail'}
+        <form className="form-tela" onSubmit={enviarEmail}>
+          <p className="sub">
+            Contas da casa, meio a meio. Sem senha: a gente manda um código para o seu e-mail.
+          </p>
+          <input
+            className="txt"
+            type="email"
+            autoComplete="email"
+            inputMode="email"
+            required
+            aria-label="Seu e-mail"
+            placeholder="seu e-mail"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+          <button className="btn" type="submit" disabled={enviando}>
+            {enviando ? 'Enviando…' : 'Receber código'}
           </button>
-          <p className="muted">Sem senha: a gente manda um código e um link para o seu e-mail.</p>
         </form>
       ) : (
-        <form className="card pilha" onSubmit={confirmarCodigo}>
-          <p>
+        <form className="form-tela" onSubmit={confirmarCodigo}>
+          <p className="sub">
             Mandamos um e-mail para <b>{etapa.email}</b>. Digite o código ou toque no link do
             e-mail.
           </p>
-          <label className="campo">
-            <span>Código</span>
-            <input
-              className="codigo"
-              type="text"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              pattern="[0-9]{6,10}"
-              maxLength={10}
-              required
-              value={codigo}
-              onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ''))}
-            />
-          </label>
-          <button className="botao" type="submit" disabled={enviando || codigo.length < 6}>
+          <input
+            className="txt num"
+            type="text"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            pattern="[0-9]{6,10}"
+            maxLength={10}
+            required
+            aria-label="Código"
+            placeholder="código"
+            value={codigo}
+            onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ''))}
+          />
+          <button className="btn" type="submit" disabled={enviando || codigo.length < 6}>
             {enviando ? 'Conferindo…' : 'Entrar'}
           </button>
           <button
-            className="botao botao--texto"
+            className="lnk"
             type="button"
             onClick={() => {
               setErro(null);
@@ -117,11 +113,11 @@ export function LoginPage() {
       )}
 
       {erro && (
-        <p className="erro" role="alert">
+        <p className="status err" role="alert">
           {erro}
         </p>
       )}
-    </main>
+    </Tela>
   );
 }
 

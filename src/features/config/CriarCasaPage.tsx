@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useAuth } from '@/app/auth-context';
 import { getSupabase } from '@/lib/supabase';
+import { Tela } from '@/metadinha/Tela';
 
 /**
  * Primeiro acesso de quem não tem casa nem convite.
@@ -32,52 +33,48 @@ export function CriarCasaPage() {
   }
 
   return (
-    <main className="pagina pagina--centro">
-      <header className="marca">
-        <h1>Boas-vindas!</h1>
-        <p className="muted">
-          Você entrou como <b>{email}</b>.
+    <Tela titulo="Boas-vindas!">
+      <form className="form-tela" onSubmit={criar}>
+        <p className="sub">
+          Você entrou como <b>{email}</b>. Crie a sua casa: depois você convida a outra pessoa pelo
+          e-mail.
         </p>
-      </header>
-
-      <form className="card pilha" onSubmit={criar}>
-        <p>Crie a sua casa. Depois você convida a outra pessoa pelo e-mail, em Configurações.</p>
-        <label className="campo">
-          <span>Nome da casa</span>
-          <input
-            required
-            maxLength={60}
-            value={nomeCasa}
-            onChange={(e) => setNomeCasa(e.target.value)}
-          />
-        </label>
-        <label className="campo">
-          <span>Seu nome</span>
-          <input
-            required
-            maxLength={40}
-            autoComplete="given-name"
-            value={meuNome}
-            onChange={(e) => setMeuNome(e.target.value)}
-          />
-        </label>
-        <button className="botao" type="submit" disabled={enviando}>
+        <input
+          className="txt"
+          required
+          maxLength={60}
+          aria-label="Nome da casa"
+          placeholder="Nome da casa"
+          value={nomeCasa}
+          onChange={(e) => setNomeCasa(e.target.value)}
+        />
+        <input
+          className="txt"
+          required
+          maxLength={40}
+          autoComplete="given-name"
+          aria-label="Seu nome"
+          placeholder="Seu nome"
+          value={meuNome}
+          onChange={(e) => setMeuNome(e.target.value)}
+        />
+        <button className="btn" type="submit" disabled={enviando}>
           {enviando ? 'Criando…' : 'Criar casa'}
         </button>
       </form>
 
-      <p className="muted">
+      <p className="note">
         Recebeu um convite? Entre com o mesmo e-mail em que ele chegou.{' '}
-        <button className="botao botao--texto" type="button" onClick={() => void sair()}>
+        <button className="lnk" type="button" onClick={() => void sair()}>
           Sair
         </button>
       </p>
 
       {erro && (
-        <p className="erro" role="alert">
+        <p className="status err" role="alert">
           {erro}
         </p>
       )}
-    </main>
+    </Tela>
   );
 }

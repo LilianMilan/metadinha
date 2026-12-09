@@ -10,6 +10,7 @@ import {
   ymAdd,
   ymHoje,
   ymLabel,
+  type Estado,
   type FaturaSalva,
   type Tx,
 } from './dados';
@@ -18,7 +19,7 @@ import { FaturaTopo, type FonteFatura } from './FaturaTopo';
 import { Historico } from './Historico';
 import { Plano } from './Plano';
 import { Regras } from './Regras';
-import { useEstado } from './useEstado';
+import type { AlterarMes, MudarEstado } from './useEstado';
 
 export interface Status {
   msg: string;
@@ -52,8 +53,13 @@ const rolar = (el: HTMLElement | null, block: ScrollLogicalPosition = 'start') =
   el?.scrollIntoView({ behavior: reduzir ? 'auto' : 'smooth', block });
 };
 
-export function Metadinha() {
-  const { estado, setEstado, alterarMes } = useEstado();
+interface Props {
+  estado: Estado;
+  setEstado: MudarEstado;
+  alterarMes: AlterarMes;
+}
+
+export function Metadinha({ estado, setEstado, alterarMes }: Props) {
   const [cur, setCur] = useState(ymHoje);
   const [demo, setDemo] = useState(false);
   const [status, setStatus] = useState<Status>(() =>

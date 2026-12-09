@@ -42,6 +42,7 @@ export function FaturaTopo(p: Props) {
   return (
     <section className="band">
       <div className="wrap">
+        <div className="marca">Metadinha</div>
         <h1>Fatura por categoria</h1>
         <p className="sub">
           Solte o PDF da fatura do cartão Itaú (Magalu) e veja quanto foi para mercado, delivery,

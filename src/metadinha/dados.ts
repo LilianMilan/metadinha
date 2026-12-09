@@ -1,7 +1,7 @@
 /**
  * Modelo de dados e regras da página original, em TypeScript.
- * Mesmos formatos e mesmas chaves do localStorage da página antiga.
- * (No Passo 2 isto passa a ser lido/gravado no Supabase.)
+ * Os dados ficam no Supabase (veja nuvem.ts). A leitura do localStorage fica
+ * aqui só para enviar à conta o que estava salvo neste aparelho.
  */
 import {
   CATEGORIAS,
@@ -284,7 +284,8 @@ export function parseValor(entrada: string): number {
 
 export const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 export const hoje = () => new Date().toLocaleDateString('pt-BR');
-export const novoId = () => Date.now().toString(36);
+/** Id no formato do banco (uuid). */
+export const novoId = () => crypto.randomUUID();
 
 // ---------- Análise da fatura ----------
 

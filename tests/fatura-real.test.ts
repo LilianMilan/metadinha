@@ -2,29 +2,31 @@
  * Teste com uma fatura REAL, que fica só no computador (fora de qualquer Git):
  *
  *   fixtures/faturas/esperado.json  → os números certos (ver fixtures/README.md)
- *   fixtures/faturas/<arquivo>.pdf  → a fatura indicada no esperado.json
+ *   fixtures/faturas/<qualquer>.pdf → a fatura (se houver mais de uma, diga
+ *                                      qual no campo "arquivo" do esperado.json)
  *
  * Sem esses arquivos (ex.: num clone do repositório público), o teste é pulado.
  * Ele confere números exatos, sem snapshot: um snapshot gravaria as compras
  * num arquivo do repositório.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { processarFatura } from '../src/domain/fatura';
-import { paraCentavos } from '../src/domain/fatura/texto';
 import { extrairItens } from '../src/lib/pdf-itens';
 
 const PASTA = join(import.meta.dirname, '..', 'fixtures', 'faturas');
 const ESPERADO = join(PASTA, 'esperado.json');
 
 interface Esperado {
-  arquivo: string;
   lancamentos: number;
-  /** como aparece no PDF: "6.614,38" */
-  total: string;
+  /** total dos lançamentos atuais, em centavos: R$ 6.614,38 → 661438 */
+  totalCentavos: number;
+  /** 'DD/MM/AAAA' */
   vencimento: string;
+  /** opcional: qual PDF usar, se houver mais de um na pasta */
+  arquivo?: string;
 }
 
 const esperado: Esperado | null = existsSync(ESPERADO)
@@ -50,14 +52,26 @@ async function lerPdfNoNode(caminho: string) {
   }
 }
 
+/** O PDF indicado no esperado.json ou, se não indicado, o único PDF da pasta. */
+function acharPdf(e: Esperado): string {
+  if (e.arquivo) return join(PASTA, e.arquivo);
+  const pdfs = readdirSync(PASTA).filter((f) => f.toLowerCase().endsWith('.pdf'));
+  if (pdfs.length !== 1) {
+    throw new Error(
+      `Esperava 1 PDF em fixtures/faturas, achei ${pdfs.length}. Indique qual no campo "arquivo" do esperado.json.`,
+    );
+  }
+  return join(PASTA, pdfs[0]!);
+}
+
 describe.skipIf(!esperado)('fatura real (fixtures/faturas)', () => {
   it('lê exatamente os lançamentos, o total e o vencimento esperados', async () => {
     const e = esperado!;
-    const paginas = await lerPdfNoNode(join(PASTA, e.arquivo));
+    const paginas = await lerPdfNoNode(acharPdf(e));
     const f = processarFatura(paginas, { categorias: {}, divisoes: {} });
 
     expect(f.vencimento).toBe(e.vencimento);
-    expect(f.totalCentavos).toBe(paraCentavos(e.total));
+    expect(f.totalCentavos).toBe(e.totalCentavos);
     expect(f.lancamentos).toHaveLength(e.lancamentos);
     // a conferência obrigatória: soma dos lidos = total impresso
     expect(f.conferencia.diferencaCentavos).toBe(0);

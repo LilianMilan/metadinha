@@ -1,4 +1,4 @@
-import { categoriaPorPalavras, chaveDe, type CategoriaId } from './categorias';
+import { categoriaPorPalavras, chaveDoLancamento, type CategoriaId } from './categorias';
 import { normalizar } from './texto';
 
 /** Mesmos valores do enum "divisao" do banco: dividir (50%), so_leitor (100%), nenhum (0%). */
@@ -18,6 +18,9 @@ export interface Divisivel {
   dicaBanco: string | null;
   /** a categoria já decidida (ver classificarFatura) */
   categoria: CategoriaId;
+  /** parcela e data entram na chave das compras parceladas (ver chaveDoLancamento) */
+  parcela?: string | null;
+  data?: string | null;
 }
 
 /**
@@ -33,7 +36,7 @@ export function parteDoLeitor(
   l: Divisivel,
   aprendidas: Readonly<Record<string, Divisao>>,
 ): ParteDoLeitor {
-  const aprendida = aprendidas[chaveDe(l.descricao)];
+  const aprendida = aprendidas[chaveDoLancamento({ ...l, parcela: l.parcela ?? null })];
   if (aprendida) return PARTE[aprendida];
 
   if (/NETFLIX|HBO/.test(normalizar(l.descricao))) return 0.5;

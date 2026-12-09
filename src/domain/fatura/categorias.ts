@@ -73,6 +73,28 @@ export interface Classificavel {
   descricao: string;
   parcela: string | null;
   dicaBanco: string | null;
+  /** 'DD/MM' da compra; usado na chave das compras parceladas */
+  data?: string | null;
+}
+
+/**
+ * A chave usada para guardar as escolhas (categoria e divisão) de um lançamento.
+ *
+ * Compra normal: as duas primeiras palavras (ver chaveDe), então a escolha vale
+ * para todas as compras daquela loja.
+ *
+ * Compra parcelada: cada compra é única. A chave junta descrição, data da compra
+ * e total de parcelas, que se repetem iguais em todos os meses da mesma compra:
+ * "MERCADOLIVRE*M · 11/09 · 4x". Assim a escolha vale só para essa compra
+ * (inclusive nas próximas parcelas) e não para as outras da mesma loja.
+ */
+export function chaveDoLancamento(
+  l: Pick<Classificavel, 'descricao' | 'parcela' | 'data'>,
+): string {
+  const total = l.parcela ? /\/(\d{2})$/.exec(l.parcela)?.[1] : undefined;
+  if (!total) return chaveDe(l.descricao);
+  const desc = normalizar(l.descricao).replace(/\s+/g, ' ').trim();
+  return `${desc} · ${l.data ?? ''} · ${Number(total)}x`;
 }
 
 /** Categoria só pelas palavras-chave e pela dica do banco (ignora parcela e aprendidas). */
@@ -94,7 +116,7 @@ export function classificar(
   l: Classificavel,
   aprendidas: Readonly<Record<string, CategoriaId>>,
 ): CategoriaId {
-  const aprendida = aprendidas[chaveDe(l.descricao)];
+  const aprendida = aprendidas[chaveDoLancamento(l)];
   if (aprendida) return aprendida;
   const d = normalizar(l.descricao);
   if (l.parcela && !REGRAS[0]![1].test(d)) return 'parceladas';
@@ -121,7 +143,7 @@ export function classificarFatura<T extends Classificavel & { valorCentavos: num
   );
   return lancamentos.map((l, i) => {
     const atual = categorias[i]!;
-    const manual = chaveDe(l.descricao) in aprendidas;
+    const manual = chaveDoLancamento(l) in aprendidas;
     if (
       !manual &&
       l.valorCentavos < 0 &&

@@ -52,7 +52,7 @@ export function Categorias({ tx, aoDividir, aoCategoria }: Props) {
                             <input
                               type="checkbox"
                               checked={t.split === 0.5}
-                              onChange={(e) => aoDividir(chave(t.desc), e.target.checked)}
+                              onChange={(e) => aoDividir(chave(t), e.target.checked)}
                             />{' '}
                             dividir
                           </label>
@@ -61,7 +61,7 @@ export function Categorias({ tx, aoDividir, aoCategoria }: Props) {
                               type="checkbox"
                               checked={t.split === 1}
                               onChange={(e) =>
-                                aoDividir(chave(t.desc), e.target.checked ? 'felipe' : false)
+                                aoDividir(chave(t), e.target.checked ? 'felipe' : false)
                               }
                             />{' '}
                             só {NOME_LEITOR}
@@ -71,9 +71,7 @@ export function Categorias({ tx, aoDividir, aoCategoria }: Props) {
                           <select
                             aria-label={`Categoria de ${t.desc}`}
                             value={t.cat}
-                            onChange={(e) =>
-                              aoCategoria(chave(t.desc), e.target.value as CategoriaId)
-                            }
+                            onChange={(e) => aoCategoria(chave(t), e.target.value as CategoriaId)}
                           >
                             {CATEGORIAS.map((o) => (
                               <option key={o.id} value={o.id}>

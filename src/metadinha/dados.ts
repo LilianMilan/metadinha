@@ -5,7 +5,7 @@
  */
 import {
   CATEGORIAS,
-  chaveDe,
+  chaveDoLancamento,
   classificarFatura,
   normalizar,
   parteDoLeitor,
@@ -309,6 +309,7 @@ export function analisar(
     parcela: t.parcela || null,
     dicaBanco: t.hint || null,
     valorCentavos: Math.round(t.value * 100),
+    data: t.date || null,
   }));
   const cats = classificarFatura(lancs, learned);
   return tx.map((t, i) => {
@@ -316,15 +317,15 @@ export function analisar(
     return {
       ...t,
       cat,
-      split: parteDoLeitor(
-        { descricao: t.desc, dicaBanco: t.hint || null, categoria: cat },
-        divisoes,
-      ),
+      // lancs[i] leva parcela e data: a chave das compras parceladas depende delas
+      split: parteDoLeitor({ ...lancs[i]!, categoria: cat }, divisoes),
     };
   });
 }
 
-export const chave = chaveDe;
+/** Chave das escolhas de um lançamento (compras parceladas têm chave própria). */
+export const chave = (t: Tx) =>
+  chaveDoLancamento({ descricao: t.desc, parcela: t.parcela || null, data: t.date || null });
 
 /** Resumo de um mês para o histórico. */
 export function resumoDoMes(m: Mes, e: Pick<Estado, 'learned' | 'splitL'>) {

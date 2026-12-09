@@ -5,3 +5,4 @@ package-lock.json
 fixtures
 supabase/.temp
 PROMPT-metadinha.md
+src/lib/database.types.ts

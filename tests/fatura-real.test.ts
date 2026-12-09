@@ -70,11 +70,12 @@ describe.skipIf(!esperado)('fatura real (fixtures/faturas)', () => {
     const paginas = await lerPdfNoNode(acharPdf(e));
     const f = processarFatura(paginas, { categorias: {}, divisoes: {} });
 
-    expect(f.vencimento).toBe(e.vencimento);
-    expect(f.totalCentavos).toBe(e.totalCentavos);
-    expect(f.lancamentos).toHaveLength(e.lancamentos);
+    // expect.soft: confere tudo e mostra TODAS as diferenças, não só a primeira
+    expect.soft(f.vencimento, 'vencimento').toBe(e.vencimento);
+    expect.soft(f.totalCentavos, 'total impresso (centavos)').toBe(e.totalCentavos);
+    expect.soft(f.lancamentos.length, 'quantidade de lançamentos').toBe(e.lancamentos);
     // a conferência obrigatória: soma dos lidos = total impresso
-    expect(f.conferencia.diferencaCentavos).toBe(0);
+    expect.soft(f.conferencia.diferencaCentavos, 'soma - total (centavos)').toBe(0);
   }, 30_000);
 });
 

@@ -14,6 +14,9 @@ coverage
 # clonado dentro de fixtures/ (veja o README)
 fixtures/
 PROMPT-metadinha.md
+# Segunda proteção: faturas têm nome, CPF e endereço, nunca vão para o Git
+fixtures/faturas/
+*.pdf
 
 # Supabase CLI (arquivos locais/temporários)
 supabase/.temp

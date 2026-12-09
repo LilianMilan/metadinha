@@ -1,0 +1,33 @@
+# Dependências e build
+node_modules
+dist
+dist-ssr
+coverage
+
+# Segredos: nunca vão pro Git (o .env.example vai)
+.env
+.env.*
+!.env.example
+*.local
+
+# Dados pessoais: ficam no repositório privado "metadinha-privado",
+# clonado dentro de fixtures/ (veja o README)
+fixtures/
+PROMPT-metadinha.md
+
+# Supabase CLI (arquivos locais/temporários)
+supabase/.temp
+supabase/.branches
+
+# Logs
+logs
+*.log
+npm-debug.log*
+
+# Editor e sistema
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+Thumbs.db
+*.sw?

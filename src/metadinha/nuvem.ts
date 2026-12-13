@@ -11,7 +11,7 @@
  */
 import { CATEGORIAS, type CategoriaId, type Divisao } from '@/domain/fatura';
 import type { Db } from '@/lib/supabase';
-import type { Conta, Deve, Estado, FaturaSalva, Mes, SplitValor, Tx } from './dados';
+import type { Conta, Deve, Estado, FaturaSalva, Mes, Recebimento, SplitValor, Tx } from './dados';
 
 /** O que o app precisa lembrar entre uma gravação e outra. */
 export interface Contexto {
@@ -76,7 +76,7 @@ export async function carregarDaNuvem(
   sb: Db,
   casaId: string,
 ): Promise<{ estado: Estado; contexto: Contexto }> {
-  const [meses, lancamentos, contas, regras, acertos] = await Promise.all([
+  const [meses, lancamentos, contas, regras, acertos, recebimentos] = await Promise.all([
     todas((de, ate) =>
       sb.from('meses').select('*').eq('casa_id', casaId).order('ym').range(de, ate),
     ),
@@ -115,6 +115,15 @@ export async function carregarDaNuvem(
         .order('id')
         .range(de, ate),
     ),
+    todas((de, ate) =>
+      sb
+        .from('recebimentos')
+        .select('id, mes_id, data, valor, tipo')
+        .eq('casa_id', casaId)
+        .order('data')
+        .order('criado_em')
+        .range(de, ate),
+    ),
   ]);
 
   // lançamentos e contas agrupados pelo mês
@@ -136,6 +145,12 @@ export async function carregarDaNuvem(
     lista.push({ id: c.id, nome: c.nome, valor: Number(c.valor), dividir: c.dividir, dia: c.dia });
     contasPorMes.set(c.mes_id, lista);
   }
+  const recebidosPorMes = new Map<string, Recebimento[]>();
+  for (const r of recebimentos) {
+    const lista = recebidosPorMes.get(r.mes_id) ?? [];
+    lista.push({ id: r.id, data: dataBr(r.data), valor: Number(r.valor), tipo: r.tipo });
+    recebidosPorMes.set(r.mes_id, lista);
+  }
 
   const estado: Estado = { meses: {}, learned: {}, splitL: {}, deve: [] };
   const mesIds = new Map<string, string>();
@@ -156,6 +171,7 @@ export async function carregarDaNuvem(
             arquivo: m.fatura_arquivo ?? '',
           }
         : null,
+      recebidos: recebidosPorMes.get(m.id) ?? [],
     };
   }
 
@@ -268,6 +284,34 @@ async function gravarContas(
   }
 }
 
+async function gravarRecebidos(
+  sb: Db,
+  ctx: Contexto,
+  ym: string,
+  antes: readonly Recebimento[],
+  depois: readonly Recebimento[],
+) {
+  const { gravar, apagar } = diferencaPorId(antes, depois);
+  if (apagar.length) {
+    const { error } = await sb.from('recebimentos').delete().in('id', apagar);
+    if (error) throw error;
+  }
+  if (gravar.length) {
+    const mesId = await garantirMes(sb, ctx, ym);
+    const { error } = await sb.from('recebimentos').upsert(
+      gravar.map(({ x }) => ({
+        id: x.id,
+        casa_id: ctx.casaId,
+        mes_id: mesId,
+        data: dataIso(x.data) ?? hojeIso(),
+        valor: x.valor,
+        tipo: x.tipo,
+      })),
+    );
+    if (error) throw error;
+  }
+}
+
 async function gravarMes(sb: Db, ctx: Contexto, ym: string, antes: Mes | undefined, depois: Mes) {
   // mês novo: cria a linha mesmo sem fatura nem contas, para entrar no histórico
   if (!antes) await garantirMes(sb, ctx, ym);
@@ -278,6 +322,9 @@ async function gravarMes(sb: Db, ctx: Contexto, ym: string, antes: Mes | undefin
   }
   if (antes?.contas !== depois.contas) {
     await gravarContas(sb, ctx, ym, antes?.contas ?? [], depois.contas);
+  }
+  if (antes?.recebidos !== depois.recebidos) {
+    await gravarRecebidos(sb, ctx, ym, antes?.recebidos ?? [], depois.recebidos);
   }
 }
 

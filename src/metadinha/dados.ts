@@ -37,10 +37,23 @@ export interface FaturaSalva {
   arquivo: string;
 }
 
+/** Para onde foi o dinheiro que o leitor entregou (ou que saiu da caixinha). */
+export type TipoMovimento = 'contas' | 'caixinha' | 'retirada' | 'me_deve';
+
+export interface Recebimento {
+  id: string;
+  /** 'DD/MM/AAAA' */
+  data: string;
+  valor: number;
+  tipo: TipoMovimento;
+}
+
 export interface Mes {
   saved: boolean;
   contas: Conta[];
   fatura: FaturaSalva | null;
+  /** dinheiro recebido do leitor neste mês do plano (e movimentos da caixinha) */
+  recebidos: Recebimento[];
 }
 
 export interface Deve {
@@ -124,6 +137,7 @@ export function mesDe(meses: Record<string, Mes>, ym: string): Mes {
     saved: false,
     contas: anterior ? meses[anterior]!.contas.map((c) => ({ ...c })) : [],
     fatura: null,
+    recebidos: [],
   };
 }
 
@@ -223,5 +237,69 @@ export function resumoDoMes(m: Mes, e: Pick<Estado, 'learned' | 'splitL'>) {
   const nub = m.contas
     .filter((c) => /NUBANK/.test(normalizar(c.nome)))
     .reduce((a, c) => a + (Number(c.valor) || 0), 0);
-  return { card, ct, fh, nub, has: Boolean(m.fatura) };
+  // o que ele entregou para as contas (inclui a parte usada para devolver adiantamentos)
+  const recebido = somaDe(m.recebidos, 'contas') + somaDe(m.recebidos, 'me_deve');
+  return { card, ct, fh, nub, recebido, has: Boolean(m.fatura) };
+}
+
+// ---------- Dinheiro recebido e caixinha ----------
+
+/** Soma dos movimentos de um tipo. */
+export const somaDe = (lista: readonly Recebimento[], tipo: TipoMovimento) =>
+  lista.filter((r) => r.tipo === tipo).reduce((a, r) => a + r.valor, 0);
+
+/** Arredonda para centavos (evita 0,1 + 0,2 = 0,30000000000000004). */
+export const centavos = (v: number) => Math.round(v * 100) / 100;
+
+/** Total guardado na caixinha, somando todos os meses. */
+export function saldoCaixinha(meses: Record<string, Mes>): number {
+  let total = 0;
+  for (const m of Object.values(meses)) {
+    total += somaDe(m.recebidos, 'caixinha') - somaDe(m.recebidos, 'retirada');
+  }
+  return centavos(total);
+}
+
+/**
+ * Passa `valor` do que foi recebido para as contas para outro destino
+ * (caixinha ou devolução de adiantamentos), começando pelo recebimento mais
+ * recente. Se um recebimento é maior que o que falta mover, ele vira dois.
+ */
+export function moverRecebido(
+  lista: readonly Recebimento[],
+  valor: number,
+  destino: TipoMovimento,
+): Recebimento[] {
+  let falta = centavos(valor);
+  const resultado = [...lista];
+  const novos: Recebimento[] = [];
+  for (let i = resultado.length - 1; i >= 0 && falta > 0.004; i--) {
+    const r = resultado[i]!;
+    if (r.tipo !== 'contas') continue;
+    if (r.valor <= falta + 0.004) {
+      resultado[i] = { ...r, tipo: destino };
+      falta = centavos(falta - r.valor);
+    } else {
+      resultado[i] = { ...r, valor: centavos(r.valor - falta) };
+      novos.push({ id: novoId(), data: r.data, valor: falta, tipo: destino });
+      falta = 0;
+    }
+  }
+  return [...resultado, ...novos];
+}
+
+/**
+ * Abate o dinheiro recebido nas contas, na ordem em que elas vencem dentro do
+ * período do plano (dia 15 até o dia 14 do mês seguinte).
+ */
+export function abater<T extends { val: number }>(
+  itensEmOrdem: readonly T[],
+  recebido: number,
+): (T & { pago: number })[] {
+  let resta = centavos(recebido);
+  return itensEmOrdem.map((i) => {
+    const pago = centavos(Math.min(i.val, Math.max(resta, 0)));
+    resta = centavos(resta - pago);
+    return { ...i, pago };
+  });
 }

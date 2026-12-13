@@ -1,12 +1,15 @@
 import { useRef, useState } from 'react';
 import { agruparLinhas, lerFatura } from '@/domain/fatura';
 import { lerItensDoPdf } from '@/lib/pdf';
+import { Caixinha } from './Caixinha';
 import { Categorias } from './Categorias';
 import { ContasFixas } from './ContasFixas';
 import {
   analisar,
   capitalizar,
+  hoje,
   mesDe,
+  moverRecebido,
   ymAdd,
   ymHoje,
   ymLabel,
@@ -170,10 +173,27 @@ export function Metadinha({ estado, setEstado, alterarMes }: Props) {
         venc={fonte && !fonte.demo ? fonte.venc : ''}
         ym={cur}
         deve={estado.deve}
+        recebidos={mes.recebidos}
         aoMudarDeve={(fn) => setEstado((e) => ({ ...e, deve: fn(e.deve) }))}
+        aoMudarRecebidos={(fn) => alterarMes(cur, (m) => ({ ...m, recebidos: fn(m.recebidos) }))}
+        aoAbaterMeDeve={(valor, ids) => {
+          // numa mudança só: a parte usada sai das contas e os adiantamentos ficam quitados
+          alterarMes(cur, (m) => ({
+            ...m,
+            recebidos: moverRecebido(m.recebidos, valor, 'me_deve'),
+          }));
+          setEstado((e) => ({
+            ...e,
+            deve: e.deve.map((x) =>
+              ids.includes(x.id) ? { ...x, pago: true, pagoEm: hoje() } : x,
+            ),
+          }));
+        }}
       />
 
       <Deve deve={estado.deve} aoMudar={(fn) => setEstado((e) => ({ ...e, deve: fn(e.deve) }))} />
+
+      <Caixinha meses={estado.meses} ym={cur} alterarMes={alterarMes} />
 
       {fonte && (
         <Categorias

@@ -1,11 +1,19 @@
+import { useState, type FormEvent } from 'react';
 import {
+  abater,
   brl,
+  centavos,
   diaDe,
   hoje,
+  moverRecebido,
   novoId,
+  parseValor,
+  somaDe,
   ymLabel,
   type Conta,
   type Deve,
+  type Recebimento,
+  type TipoMovimento,
   type TxAnalisada,
 } from './dados';
 import { useQuem } from './quem';
@@ -23,7 +31,12 @@ interface Props {
   venc: string;
   ym: string;
   deve: Deve[];
+  /** dinheiro recebido neste mês do plano */
+  recebidos: Recebimento[];
   aoMudarDeve: (fn: (d: Deve[]) => Deve[]) => void;
+  aoMudarRecebidos: (fn: (r: Recebimento[]) => Recebimento[]) => void;
+  /** usa `valor` do que sobrou para quitar os adiantamentos `ids` do "me deve" */
+  aoAbaterMeDeve: (valor: number, ids: string[]) => void;
 }
 
 const quando = (d: number | null) =>
@@ -34,8 +47,22 @@ const in15 = (d: number | null) => d !== null && d >= 15 && d < 30;
 /** Ordem no dia 30: 30 e 31 primeiro, depois os do mês seguinte; sem dia por último. */
 const ordem30 = (d: number | null) => (d === null ? 99 : d >= 30 ? d - 30 : d + 2);
 
-export function Plano({ contas, tx, venc, ym, aoMudarDeve }: Props) {
+const ROTULO: Record<TipoMovimento, string> = {
+  contas: 'para as contas',
+  caixinha: 'para a caixinha',
+  me_deve: 'devolveu adiantamento',
+  retirada: 'retirada da caixinha',
+};
+
+/** '2026-12-13' (campo de data) → '13/12/2026' */
+const isoParaBr = (iso: string) => iso.split('-').toReversed().join('/');
+/** '13/12/2026' → '2026-12-13' */
+const brParaIso = (br: string) => br.split('/').toReversed().join('-');
+
+export function Plano(p: Props) {
+  const { contas, tx, venc, ym, deve, recebidos } = p;
   const { nomeLeitor, podeEditar } = useQuem();
+
   const items: Item[] = [];
   for (const c of contas) {
     const v = Number(c.valor) || 0;
@@ -47,6 +74,10 @@ export function Plano({ contas, tx, venc, ym, aoMudarDeve }: Props) {
     items.push({ nome: 'Fatura Itaú', dia: m ? Number(m[1]) : 17, val: fh });
   }
 
+  // o que ele entregou para as contas neste mês (a parte já usada para devolver
+  // adiantamentos não abate as contas)
+  const recebido = centavos(somaDe(recebidos, 'contas'));
+
   let conteudo;
   if (!items.length) {
     conteudo = (
@@ -57,26 +88,51 @@ export function Plano({ contas, tx, venc, ym, aoMudarDeve }: Props) {
     );
   } else {
     const T = items.reduce((a, i) => a + i.val, 0);
-    const A = items.filter((i) => in15(i.dia)).toSorted((x, y) => x.dia! - y.dia!);
-    const B = items.filter((i) => !in15(i.dia)).toSorted((x, y) => ordem30(x.dia) - ordem30(y.dia));
+    const A0 = items.filter((i) => in15(i.dia)).toSorted((x, y) => x.dia! - y.dia!);
+    const B0 = items
+      .filter((i) => !in15(i.dia))
+      .toSorted((x, y) => ordem30(x.dia) - ordem30(y.dia));
+    // abate na ordem em que vencem: primeiro as do dia 15, depois as do dia 30
+    const abatidos = abater([...A0, ...B0], recebido);
+    const A = abatidos.slice(0, A0.length);
+    const B = abatidos.slice(A0.length);
     const p15 = A.reduce((a, i) => a + i.val, 0);
     const p30 = T - p15;
     const dif = (p15 - p30) / 2;
+    const saldo = centavos(recebido - T);
 
-    const li = (i: Item, k: number) => (
-      <li key={k}>
-        <span>
-          {i.nome}
-          <small>{quando(i.dia)}</small>
-        </span>
-        <b>{brl(i.val)}</b>
-      </li>
-    );
+    const li = (i: Item & { pago: number }, k: number) => {
+      const marca =
+        recebido <= 0
+          ? null
+          : i.pago >= i.val - 0.004
+            ? { cls: 'ok', txt: '✔', det: 'pago' }
+            : i.pago > 0
+              ? { cls: 'parc', txt: '◐', det: `faltam ${brl(i.val - i.pago)}` }
+              : { cls: 'falta', txt: '○', det: 'falta' };
+      return (
+        <li key={k}>
+          <span>
+            {marca && (
+              <i className={`mk ${marca.cls}`} aria-hidden="true">
+                {marca.txt}
+              </i>
+            )}
+            {i.nome}
+            <small>
+              {quando(i.dia)}
+              {marca && ` · ${marca.det}`}
+            </small>
+          </span>
+          <b>{brl(i.val)}</b>
+        </li>
+      );
+    };
 
     function anotar() {
       const v = Math.round(dif * 100) / 100;
       const desc = `Adiantamento das contas de ${ymLabel(ym)}`;
-      aoMudarDeve((d) =>
+      p.aoMudarDeve((d) =>
         d.some((x) => !x.pago && x.desc === desc)
           ? d.map((x) => (!x.pago && x.desc === desc ? { ...x, valor: v } : x))
           : [...d, { id: novoId(), desc, valor: v, data: hoje(), pago: false, pagoEm: '' }],
@@ -86,8 +142,39 @@ export function Plano({ contas, tx, venc, ym, aoMudarDeve }: Props) {
       );
     }
 
+    // adiantamentos pendentes que cabem inteiros no que sobrou (os mais antigos primeiro)
+    const quitaveis: Deve[] = [];
+    if (saldo > 0.004) {
+      let resta = saldo;
+      for (const x of deve) {
+        if (!x.pago && x.valor <= resta + 0.004) {
+          quitaveis.push(x);
+          resta = centavos(resta - x.valor);
+        }
+      }
+    }
+    const totalQuitavel = centavos(quitaveis.reduce((a, x) => a + x.valor, 0));
+
     conteudo = (
       <>
+        <div className="ctot resumo">
+          <div>
+            <div className="lbl">Parte dele no mês</div>
+            <div className="mid">{brl(T)}</div>
+          </div>
+          <div>
+            <div className="lbl">Ele já deu</div>
+            <div className="mid" style={{ color: 'var(--sky)' }}>
+              {brl(recebido)}
+            </div>
+          </div>
+          <div>
+            <div className="lbl">{saldo >= 0 ? 'Sobrou' : 'Falta'}</div>
+            <div className="mid" style={{ color: saldo >= 0 ? 'var(--sky)' : 'var(--pink)' }}>
+              {brl(Math.abs(saldo))}
+            </div>
+          </div>
+        </div>
         <div className="pcard">
           <div className="lbl">Dia 15</div>
           <div className="mid">{brl(p15)}</div>
@@ -114,6 +201,32 @@ export function Plano({ contas, tx, venc, ym, aoMudarDeve }: Props) {
             )}
           </ul>
         </div>
+        {podeEditar && saldo > 0.004 && (
+          <div className="note">
+            Ele deu {brl(saldo)} a mais que a parte dele neste mês.{' '}
+            <button
+              className="chip"
+              type="button"
+              onClick={() => p.aoMudarRecebidos((r) => moverRecebido(r, saldo, 'caixinha'))}
+            >
+              Guardar {brl(saldo)} na caixinha
+            </button>{' '}
+            {quitaveis.length > 0 && (
+              <button
+                className="chip"
+                type="button"
+                onClick={() =>
+                  p.aoAbaterMeDeve(
+                    totalQuitavel,
+                    quitaveis.map((x) => x.id),
+                  )
+                }
+              >
+                Usar {brl(totalQuitavel)} para quitar “{nomeLeitor} me deve”
+              </button>
+            )}
+          </div>
+        )}
         {dif > 0.5 && (
           <>
             <p className="note">
@@ -149,7 +262,99 @@ export function Plano({ contas, tx, venc, ym, aoMudarDeve }: Props) {
           que vence no dia 5 do mês seguinte.
         </p>
         <div className="pgrid">{conteudo}</div>
+
+        <h3 className="sub-h">
+          O que o {nomeLeitor} já deu em {ymLabel(ym)}
+        </h3>
+        {recebidos.filter((r) => r.tipo !== 'retirada').length ? (
+          recebidos
+            .filter((r) => r.tipo !== 'retirada')
+            .map((r) => (
+              <div className="drow" key={r.id}>
+                <span>
+                  <b>{ROTULO[r.tipo]}</b>
+                  <small>em {r.data}</small>
+                </span>
+                <b className="v">{brl(r.valor)}</b>
+                <span />
+                {podeEditar ? (
+                  <button
+                    className="x"
+                    type="button"
+                    onClick={() => p.aoMudarRecebidos((l) => l.filter((x) => x.id !== r.id))}
+                  >
+                    Remover
+                  </button>
+                ) : (
+                  <span />
+                )}
+              </div>
+            ))
+        ) : (
+          <div className="empty">Nada anotado neste mês ainda.</div>
+        )}
+        {podeEditar && <RecebiForm nomeLeitor={nomeLeitor} aoAnotar={p.aoMudarRecebidos} />}
       </div>
     </section>
+  );
+}
+
+function RecebiForm({
+  nomeLeitor,
+  aoAnotar,
+}: {
+  nomeLeitor: string;
+  aoAnotar: (fn: (r: Recebimento[]) => Recebimento[]) => void;
+}) {
+  const [valor, setValor] = useState('');
+  const [data, setData] = useState(() => brParaIso(hoje()));
+  const [tipo, setTipo] = useState<'contas' | 'caixinha'>('contas');
+  const [erro, setErro] = useState(false);
+
+  function anotar(e: FormEvent) {
+    e.preventDefault();
+    const v = parseValor(valor);
+    if (!Number.isFinite(v) || v <= 0 || !data) {
+      setErro(true);
+      return;
+    }
+    setErro(false);
+    aoAnotar((l) => [...l, { id: novoId(), data: isoParaBr(data), valor: v, tipo }]);
+    setValor('');
+  }
+
+  return (
+    <form className="add3" onSubmit={anotar}>
+      <input
+        className="txt num"
+        inputMode="decimal"
+        placeholder="R$ 0,00"
+        aria-label={`Valor que o ${nomeLeitor} deu`}
+        aria-invalid={erro}
+        autoComplete="off"
+        value={valor}
+        onChange={(e) => setValor(e.target.value)}
+      />
+      <input
+        className="txt"
+        type="date"
+        aria-label="Data"
+        required
+        value={data}
+        onChange={(e) => setData(e.target.value)}
+      />
+      <select
+        className="txt"
+        aria-label="Para onde vai"
+        value={tipo}
+        onChange={(e) => setTipo(e.target.value as 'contas' | 'caixinha')}
+      >
+        <option value="contas">para as contas</option>
+        <option value="caixinha">para a caixinha</option>
+      </select>
+      <button className="btn" type="submit">
+        Recebi do {nomeLeitor}
+      </button>
+    </form>
   );
 }

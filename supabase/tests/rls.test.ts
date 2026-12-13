@@ -261,3 +261,58 @@ describe('integridade entre casas', () => {
     ).rejects.toThrow('row-level security');
   });
 });
+
+describe('recebimentos e caixinha', () => {
+  it('dona anota o que recebeu (contas e caixinha)', async () => {
+    await como(
+      'dona',
+      `insert into public.recebimentos (casa_id, mes_id, valor, tipo)
+       values ($1, $2, 800, 'contas'), ($1, $2, 200, 'caixinha')`,
+      [casa, mes],
+    );
+    const r = await como<{ n: number }>(
+      'dona',
+      'select count(*)::int as n from public.recebimentos',
+    );
+    expect(r.rows[0]?.n).toBe(2);
+  });
+
+  it('leitor vê, mas não anota, não altera e não apaga', async () => {
+    const r = await como<{ n: number }>(
+      'leitor',
+      'select count(*)::int as n from public.recebimentos',
+    );
+    expect(r.rows[0]?.n).toBe(2);
+    await expect(
+      como(
+        'leitor',
+        `insert into public.recebimentos (casa_id, mes_id, valor) values ($1, $2, 1)`,
+        [casa, mes],
+      ),
+    ).rejects.toThrow('row-level security');
+    const up = await como('leitor', 'update public.recebimentos set valor = 1');
+    const del = await como('leitor', 'delete from public.recebimentos');
+    expect(up.affectedRows).toBe(0);
+    expect(del.affectedRows).toBe(0);
+  });
+
+  it('estranho não vê e sem login nem chega na tabela', async () => {
+    const r = await como<{ n: number }>(
+      'estranho',
+      'select count(*)::int as n from public.recebimentos',
+    );
+    expect(r.rows[0]?.n).toBe(0);
+    await expect(como('anon', 'select * from public.recebimentos')).rejects.toThrow(
+      'permission denied',
+    );
+  });
+
+  it('valor zero ou negativo é recusado', async () => {
+    await expect(
+      como('dona', `insert into public.recebimentos (casa_id, mes_id, valor) values ($1, $2, 0)`, [
+        casa,
+        mes,
+      ]),
+    ).rejects.toThrow('recebimentos_valor_check');
+  });
+});

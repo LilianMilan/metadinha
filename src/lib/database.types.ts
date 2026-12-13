@@ -273,35 +273,41 @@ export type Database = {
           },
         ]
       }
-      pagamentos: {
+      recebimentos: {
         Row: {
           casa_id: string
-          dia: number
+          criado_em: string
+          data: string
           id: string
           mes_id: string
-          recebido_em: string | null
-          valor_previsto: number
+          obs: string | null
+          tipo: Database["public"]["Enums"]["tipo_movimento"]
+          valor: number
         }
         ComputedFields: never
         Insert: {
           casa_id: string
-          dia: number
+          criado_em?: string
+          data?: string
           id?: string
           mes_id: string
-          recebido_em?: string | null
-          valor_previsto: number
+          obs?: string | null
+          tipo?: Database["public"]["Enums"]["tipo_movimento"]
+          valor: number
         }
         Update: {
           casa_id?: string
-          dia?: number
+          criado_em?: string
+          data?: string
           id?: string
           mes_id?: string
-          recebido_em?: string | null
-          valor_previsto?: number
+          obs?: string | null
+          tipo?: Database["public"]["Enums"]["tipo_movimento"]
+          valor?: number
         }
         Relationships: [
           {
-            foreignKeyName: "pagamentos_mes_id_casa_id_fkey"
+            foreignKeyName: "recebimentos_mes_id_casa_id_fkey"
             columns: ["mes_id", "casa_id"]
             isOneToOne: false
             referencedRelation: "meses"
@@ -374,6 +380,7 @@ export type Database = {
     Enums: {
       divisao: "dividir" | "so_leitor" | "nenhum"
       papel: "dona" | "leitor"
+      tipo_movimento: "contas" | "caixinha" | "retirada" | "me_deve"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -503,6 +510,7 @@ export const Constants = {
     Enums: {
       divisao: ["dividir", "so_leitor", "nenhum"],
       papel: ["dona", "leitor"],
+      tipo_movimento: ["contas", "caixinha", "retirada", "me_deve"],
     },
   },
 } as const

@@ -26,6 +26,65 @@
 .crow.ler {
   grid-template-columns: minmax(0, 1fr) auto auto auto;
 }
+/* acréscimo: dinheiro recebido do leitor e caixinha */
+.resumo {
+  grid-column: 1/-1;
+  margin: 0;
+}
+.mk {
+  font-style: normal;
+  display: inline-block;
+  width: 1.4em;
+}
+.mk.ok {
+  color: var(--sky);
+}
+.mk.parc {
+  color: #ffc46b;
+}
+.mk.falta {
+  color: var(--soft);
+}
+.sub-h {
+  font-size: 17px;
+  font-weight: 600;
+  margin: 28px 0 6px;
+}
+.add3 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 11em 11em auto;
+  gap: 10px;
+  align-items: center;
+  margin-top: 16px;
+}
+.caixinha .add3 {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+select.txt {
+  font: inherit;
+  font-size: 16px;
+  min-height: 44px;
+  background: var(--bg2);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  width: 100%;
+}
+@media (max-width: 600px) {
+  .add3 {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .add3 .btn {
+    grid-column: 1/-1;
+  }
+  .caixinha .add3 {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+  .caixinha .add3 .btn {
+    grid-column: auto;
+  }
+}
 /* acréscimo: rodapé da conta e aviso de erro ao salvar */
 .conta {
   border-top: 1px solid var(--line);

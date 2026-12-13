@@ -48,6 +48,10 @@ export function Historico({ estado, ymAtual, aoAbrir }: Props) {
                       <span className="lbl">Parte do {nomeLeitor}</span>
                       <b style={{ color: 'var(--pink)' }}>{brl(m.fh + m.ct.half)}</b>
                     </div>
+                    <div>
+                      <span className="lbl">Ele deu</span>
+                      <b style={{ color: 'var(--sky)' }}>{m.recebido ? brl(m.recebido) : '—'}</b>
+                    </div>
                   </div>
                 </div>
               );

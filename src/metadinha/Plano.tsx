@@ -307,8 +307,14 @@ export function Plano(p: Props) {
         <div className="pgrid">{conteudo}</div>
 
         <h3 className="sub-h">
-          O que o {nomeLeitor} já deu em {ymLabel(ym)}
+          O que o {nomeLeitor} deu para {ymLabel(ym)}
         </h3>
+        {podeEditar && (
+          <p className="note" style={{ marginTop: 0 }}>
+            Anote no mês das contas que o dinheiro paga, com a data em que ele deu. Ex.: o que ele
+            deu em 30/11 para as contas de dezembro fica aqui em dezembro, com a data 30/11.
+          </p>
+        )}
         {recebidos.filter((r) => r.tipo !== 'retirada').length ? (
           recebidos
             .filter((r) => r.tipo !== 'retirada')

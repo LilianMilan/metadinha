@@ -60,6 +60,8 @@ export function Conta({ membro, email, pessoas, salvando, aoMudar, aoSair }: Pro
           <Convidar casaId={membro.casaId} aoConvidar={aoMudar} aoErrar={setErro} />
         )}
 
+        <TrocarSenha />
+
         <p className="note">
           Você entrou como {membro.nome} ({email}). {salvando ? 'Salvando…' : 'Tudo salvo.'}{' '}
           <button className="lnk" type="button" onClick={aoSair}>
@@ -74,6 +76,92 @@ export function Conta({ membro, email, pessoas, salvando, aoMudar, aoSair }: Pro
         )}
       </div>
     </section>
+  );
+}
+
+/** Mínimo exigido aqui e também no Supabase (Authentication → Sign In / Providers → Email). */
+const SENHA_MINIMA = 12;
+
+/** Criar ou trocar a senha de quem está logado. */
+function TrocarSenha() {
+  const [aberto, setAberto] = useState(false);
+  const [senha, setSenha] = useState('');
+  const [repetir, setRepetir] = useState('');
+  const [msg, setMsg] = useState<{ texto: string; err: boolean } | null>(null);
+  const [salvando, setSalvando] = useState(false);
+
+  async function salvar(e: FormEvent) {
+    e.preventDefault();
+    if (senha.length < SENHA_MINIMA) {
+      setMsg({ texto: `A senha precisa ter pelo menos ${SENHA_MINIMA} caracteres.`, err: true });
+      return;
+    }
+    if (!/[a-zA-Z]/.test(senha) || !/\d/.test(senha)) {
+      setMsg({ texto: 'Use letras e números na senha.', err: true });
+      return;
+    }
+    if (senha !== repetir) {
+      setMsg({ texto: 'As duas senhas não são iguais.', err: true });
+      return;
+    }
+    setSalvando(true);
+    const { error } = await getSupabase().auth.updateUser({ password: senha });
+    setSalvando(false);
+    if (error) {
+      setMsg({ texto: mensagemDe(error), err: true });
+      return;
+    }
+    setSenha('');
+    setRepetir('');
+    setAberto(false);
+    setMsg({ texto: 'Senha salva. Use ela da próxima vez que entrar.', err: false });
+  }
+
+  return (
+    <div style={{ marginTop: 16 }}>
+      {!aberto ? (
+        <button className="btn ghost" type="button" onClick={() => setAberto(true)}>
+          Trocar senha
+        </button>
+      ) : (
+        <form onSubmit={salvar}>
+          <p className="note">
+            Pelo menos {SENHA_MINIMA} caracteres, com letras e números. Uma frase curta é fácil de
+            lembrar e difícil de adivinhar.
+          </p>
+          <div className="add2">
+            <input
+              className="txt"
+              type="password"
+              autoComplete="new-password"
+              required
+              placeholder="Nova senha"
+              aria-label="Nova senha"
+              value={senha}
+              onChange={(e) => setSenha(e.target.value)}
+            />
+            <input
+              className="txt"
+              type="password"
+              autoComplete="new-password"
+              required
+              placeholder="Repita a senha"
+              aria-label="Repita a nova senha"
+              value={repetir}
+              onChange={(e) => setRepetir(e.target.value)}
+            />
+            <button className="btn" type="submit" disabled={salvando}>
+              {salvando ? 'Salvando…' : 'Salvar senha'}
+            </button>
+          </div>
+        </form>
+      )}
+      {msg && (
+        <p className={`status${msg.err ? ' err' : ''}`} role={msg.err ? 'alert' : 'status'}>
+          {msg.texto}
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -114,8 +202,9 @@ function Convidar({
   return (
     <form onSubmit={convidar}>
       <p className="note">
-        Convide quem divide as contas com você. A pessoa vê tudo, mas não edita nada, e entra com o
-        e-mail informado aqui. O nome aparece nos textos do app.
+        Convide quem divide as contas com você. A pessoa vê tudo, mas não edita nada. Antes, crie a
+        conta dela no Supabase (Authentication → Users → Add user) com este mesmo e-mail e uma
+        senha. O nome aparece nos textos do app.
       </p>
       <div className="add2">
         <input
@@ -149,7 +238,7 @@ function Convidar({
 function LinkDoApp() {
   const link = window.location.origin;
   const [copiado, setCopiado] = useState(false);
-  const texto = `Te convidei para o Metadinha: ${link}. Entre com o seu e-mail.`;
+  const texto = `Te convidei para o Metadinha: ${link}. Entre com o seu e-mail e a senha que eu te passei, e depois troque a senha em Conta.`;
 
   return (
     <div className="row" style={{ marginTop: 12 }}>

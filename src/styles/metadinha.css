@@ -45,6 +45,10 @@
 .mk.falta {
   color: var(--soft);
 }
+.pcard.comeco {
+  margin-bottom: 14px;
+  border-color: var(--sky);
+}
 .sub-h {
   font-size: 17px;
   font-weight: 600;

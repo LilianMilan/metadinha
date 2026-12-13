@@ -81,6 +81,16 @@ export function Metadinha({ estado, setEstado, alterarMes }: Props) {
       : null;
   const tx = fonte ? analisar(fonte.tx, estado.learned, estado.splitL) : [];
 
+  // mês anterior (só se existir de verdade): as contas do começo deste mês são
+  // pagas com o dinheiro do dia 30 de lá
+  const mesAnt = estado.meses[ymAdd(cur, -1)];
+  const anterior = {
+    contas: mesAnt?.contas ?? [],
+    tx: mesAnt?.fatura ? analisar(mesAnt.fatura.tx, estado.learned, estado.splitL) : [],
+    venc: mesAnt?.fatura?.venc ?? '',
+    recebidos: mesAnt?.recebidos ?? [],
+  };
+
   function trocarMes(ym: string) {
     setCur(ym);
     setDemo(false);
@@ -172,6 +182,7 @@ export function Metadinha({ estado, setEstado, alterarMes }: Props) {
         tx={fonte && !fonte.demo ? tx : []}
         venc={fonte && !fonte.demo ? fonte.venc : ''}
         ym={cur}
+        anterior={anterior}
         deve={estado.deve}
         recebidos={mes.recebidos}
         aoMudarDeve={(fn) => setEstado((e) => ({ ...e, deve: fn(e.deve) }))}

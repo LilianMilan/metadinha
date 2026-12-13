@@ -9,6 +9,7 @@ import {
   novoId,
   parseValor,
   somaDe,
+  ymAdd,
   ymLabel,
   type Conta,
   type Deve,
@@ -24,12 +25,10 @@ interface Item {
   val: number;
 }
 
-interface Props {
-  contas: Conta[];
-  /** lançamentos da fatura real do mês (vazio no exemplo) */
-  tx: TxAnalisada[];
-  venc: string;
+interface Props extends DadosDoPlano {
   ym: string;
+  /** o mês anterior: as contas do começo deste mês são pagas com o dia 30 de lá */
+  anterior: DadosDoPlano;
   deve: Deve[];
   /** dinheiro recebido neste mês do plano */
   recebidos: Recebimento[];
@@ -59,10 +58,20 @@ const isoParaBr = (iso: string) => iso.split('-').toReversed().join('/');
 /** '13/12/2026' → '2026-12-13' */
 const brParaIso = (br: string) => br.split('/').toReversed().join('-');
 
-export function Plano(p: Props) {
-  const { contas, tx, venc, ym, deve, recebidos } = p;
-  const { nomeLeitor, podeEditar } = useQuem();
+/** Os dados de um mês que o plano usa. */
+export interface DadosDoPlano {
+  contas: Conta[];
+  /** lançamentos da fatura real do mês (vazio no exemplo) */
+  tx: TxAnalisada[];
+  venc: string;
+  recebidos: Recebimento[];
+}
 
+/**
+ * Monta o plano de um mês: a parte do leitor em cada conta, separada em dia 15
+ * e dia 30, já abatendo o que ele deu (na ordem em que as contas vencem).
+ */
+function montarPlano({ contas, tx, venc, recebidos }: DadosDoPlano) {
   const items: Item[] = [];
   for (const c of contas) {
     const v = Number(c.valor) || 0;
@@ -73,10 +82,33 @@ export function Plano(p: Props) {
     const m = /^(\d{2})/.exec(venc);
     items.push({ nome: 'Fatura Itaú', dia: m ? Number(m[1]) : 17, val: fh });
   }
-
-  // o que ele entregou para as contas neste mês (a parte já usada para devolver
-  // adiantamentos não abate as contas)
+  // o que ele entregou para as contas (a parte usada para devolver adiantamentos não abate)
   const recebido = centavos(somaDe(recebidos, 'contas'));
+  const T = items.reduce((a, i) => a + i.val, 0);
+  const A0 = items.filter((i) => in15(i.dia)).toSorted((x, y) => x.dia! - y.dia!);
+  const B0 = items.filter((i) => !in15(i.dia)).toSorted((x, y) => ordem30(x.dia) - ordem30(y.dia));
+  const abatidos = abater([...A0, ...B0], recebido);
+  return { items, recebido, T, A: abatidos.slice(0, A0.length), B: abatidos.slice(A0.length) };
+}
+
+/** Marca de cada conta: paga, parcial ou falta. */
+function marcaDe(i: Item & { pago: number }) {
+  if (i.pago >= i.val - 0.004) return { cls: 'ok', txt: '✔', det: 'pago' };
+  if (i.pago > 0) return { cls: 'parc', txt: '◐', det: `faltam ${brl(i.val - i.pago)}` };
+  return { cls: 'falta', txt: '○', det: 'falta' };
+}
+
+export function Plano(p: Props) {
+  const { ym, deve, recebidos } = p;
+  const { nomeLeitor, podeEditar } = useQuem();
+
+  const { items, recebido, T, A, B } = montarPlano(p);
+
+  // contas que vencem no começo DESTE mês, mas fazem parte do plano do mês
+  // anterior (pagas com o dinheiro do dia 30 de lá)
+  const anterior = montarPlano(p.anterior);
+  const comeco = anterior.B.filter((i) => i.dia !== null && i.dia < 15);
+  const ymAnt = ymAdd(ym, -1);
 
   let conteudo;
   if (!items.length) {
@@ -87,29 +119,13 @@ export function Plano(p: Props) {
       </div>
     );
   } else {
-    const T = items.reduce((a, i) => a + i.val, 0);
-    const A0 = items.filter((i) => in15(i.dia)).toSorted((x, y) => x.dia! - y.dia!);
-    const B0 = items
-      .filter((i) => !in15(i.dia))
-      .toSorted((x, y) => ordem30(x.dia) - ordem30(y.dia));
-    // abate na ordem em que vencem: primeiro as do dia 15, depois as do dia 30
-    const abatidos = abater([...A0, ...B0], recebido);
-    const A = abatidos.slice(0, A0.length);
-    const B = abatidos.slice(A0.length);
     const p15 = A.reduce((a, i) => a + i.val, 0);
     const p30 = T - p15;
     const dif = (p15 - p30) / 2;
     const saldo = centavos(recebido - T);
 
     const li = (i: Item & { pago: number }, k: number) => {
-      const marca =
-        recebido <= 0
-          ? null
-          : i.pago >= i.val - 0.004
-            ? { cls: 'ok', txt: '✔', det: 'pago' }
-            : i.pago > 0
-              ? { cls: 'parc', txt: '◐', det: `faltam ${brl(i.val - i.pago)}` }
-              : { cls: 'falta', txt: '○', det: 'falta' };
+      const marca = recebido <= 0 ? null : marcaDe(i);
       return (
         <li key={k}>
           <span>
@@ -261,6 +277,33 @@ export function Plano(p: Props) {
           do mês que vencem entre os dias 15 e 29. O dia 30 cobre o que vence depois, como o Nubank,
           que vence no dia 5 do mês seguinte.
         </p>
+        {comeco.length > 0 && (
+          <div className="pcard comeco">
+            <div className="lbl">
+              Começo de {ymLabel(ym).split(' ')[0]} · pago com o dinheiro de 30/
+              {ymAnt.slice(5)} (plano de {ymLabel(ymAnt)})
+            </div>
+            <ul>
+              {comeco.map((i, k) => {
+                const marca = marcaDe(i);
+                return (
+                  <li key={k}>
+                    <span>
+                      <i className={`mk ${marca.cls}`} aria-hidden="true">
+                        {marca.txt}
+                      </i>
+                      {i.nome}
+                      <small>
+                        vence dia {i.dia} · {marca.det}
+                      </small>
+                    </span>
+                    <b>{brl(i.val)}</b>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
         <div className="pgrid">{conteudo}</div>
 
         <h3 className="sub-h">

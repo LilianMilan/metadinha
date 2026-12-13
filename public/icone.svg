@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Metadinha: um círculo dividido ao meio, uma metade para cada um -->
+  <rect width="512" height="512" fill="#0a2540"/>
+  <path d="M244 106 A150 150 0 0 0 244 406 Z" fill="#8fd3ff"/>
+  <path d="M268 106 A150 150 0 0 1 268 406 Z" fill="#ff5c8a"/>
+</svg>
